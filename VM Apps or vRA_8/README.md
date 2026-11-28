@@ -84,6 +84,9 @@ resources:
 - [docker-host-cloudinit](./docker-host-cloudinit) - Docker host with cloud-init
 - [harbor-host](./harbor-host) - Harbor container registry
 
+### AI
+- [Ollama AI - Ubuntu (CPU only)](./Ollama%20AI%20-%20Ubuntu%20(CPU%20only)) - CPU-only Ollama with Open WebUI, Hugging Face models and optional Claude API models
+
 ### Kubernetes
 - [k8s-create-cluster](./k8s-create-cluster) - Kubernetes cluster creation
 - [k8s-create-from-yaml](./k8s-create-from-yaml) - K8s resources from YAML

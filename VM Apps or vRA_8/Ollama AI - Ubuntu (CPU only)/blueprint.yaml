@@ -1,0 +1,383 @@
+formatVersion: 2
+name: LAB - Ollama AI - Ubuntu
+version: 1.1.1
+description: >-
+  Ubuntu 24.04 CPU-only Ollama AI VM. Image comes straight from the Ubuntu cloud image OVA URL (imageRef),
+  size is set with cpuCount / totalMemoryMB (no flavor mapping), one virtual socket, no customization spec.
+  Static IP is taken from the vRA IP range on net:lab-vm-mgmt. cloud-init installs Ollama (CPU only, API on
+  11434 for the lab network), pulls the chosen small model and an optional Hugging Face GGUF model and,
+  optionally, runs Open WebUI on port 80 with its background jobs off. An optional Claude API key adds Claude
+  models to the same Open WebUI model menu. Install progress is published to guestinfo.ollama.status.
+variables:
+  imageOva: https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.ova
+  networkTag: net:lab-vm-mgmt
+  dnsDomain: vmw.lab
+  ollamaPort: 11434
+  claudeApiBaseUrl: https://api.anthropic.com/v1
+inputs:
+  hostName:
+    type: string
+    title: Host name prefix
+    description: Leave as is; vRA adds a unique suffix to every deployment
+    default: ollama
+    pattern: ^[a-z][a-z0-9-]{1,14}$
+  model:
+    type: string
+    title: Model to preload
+    description: Small models that run acceptably on CPU only. More can be pulled later with ollama pull.
+    oneOf:
+      - title: Llama 3.2 1B (about 1.3 GB, fastest, default)
+        const: llama3.2:1b
+      - title: Llama 3.2 3B (about 2 GB, better answers, about half the speed)
+        const: llama3.2:3b
+      - title: Qwen 2.5 3B (about 1.9 GB)
+        const: qwen2.5:3b
+      - title: Qwen 2.5 1.5B (about 1 GB)
+        const: qwen2.5:1.5b
+      - title: Qwen 2.5 Coder 3B (about 1.9 GB, code)
+        const: qwen2.5-coder:3b
+      - title: Gemma 3 4B (about 3.3 GB, needs 8 GB RAM or more)
+        const: gemma3:4b
+      - title: Gemma 3 1B (about 0.8 GB)
+        const: gemma3:1b
+      - title: Phi-4 mini 3.8B (about 2.5 GB)
+        const: phi4-mini
+      - title: None (install Ollama only)
+        const: none
+    default: llama3.2:1b
+  hfModel:
+    type: string
+    title: Extra Hugging Face model (optional)
+    description: >-
+      GGUF model pulled straight from Hugging Face, as hf.co/<user>/<repo>:<quant>,
+      e.g. hf.co/bartowski/SmolLM2-1.7B-Instruct-GGUF:Q4_K_M. Leave blank to skip.
+    default: ''
+    pattern: ^$|^hf\.co/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+(:[A-Za-z0-9._-]+)?$
+  cpuCount:
+    type: integer
+    title: vCPU
+    description: >-
+      One virtual socket. CPU inference speed is limited mostly by memory bandwidth; 8 to 16 vCPU
+      is the useful range, and more than the cores in one host socket rarely helps. Lab maximum 16
+      (the XLarge flavor mapping), which is also the default.
+    default: 16
+    minimum: 4
+    maximum: 16
+  memoryGb:
+    type: integer
+    title: Memory (GB)
+    description: About model size plus 4 GB is enough; more memory does not make it faster
+    default: 32
+    minimum: 8
+    maximum: 32
+  diskSizeGb:
+    type: integer
+    title: Disk size (GB)
+    description: Models and the Open WebUI image are stored here
+    default: 80
+    minimum: 40
+    maximum: 500
+  userName:
+    type: string
+    title: OS login user
+    description: Linux sudo user created in the guest (SSH password login enabled)
+    default: ollamaadmin
+    minLength: 3
+    maxLength: 16
+    pattern: ^(?!root$|ollama$|admin$|ubuntu$)[a-z][a-z0-9_-]{2,15}$
+  userPassword:
+    type: string
+    title: Password
+    description: Used for the OS login user and the Open WebUI admin account
+    encrypted: true
+    minLength: 10
+    maxLength: 32
+  enableWebUi:
+    type: boolean
+    title: Install Open WebUI on port 80
+    description: Browser chat UI (Docker container) connected to the local Ollama
+    default: true
+  webUiAdminEmail:
+    type: string
+    title: Open WebUI admin email
+    description: Login name of the Open WebUI admin account (does not need to be a real mailbox)
+    default: admin@vmw.lab
+  claudeApiKey:
+    type: string
+    title: Claude API key (optional)
+    description: >-
+      Adds Claude models to the Open WebUI model menu next to the local models. Chats with Claude go to the
+      Claude API over the internet and are billed per use. Needs Open WebUI. Leave blank to stay fully local.
+    encrypted: true
+    default: ''
+  claudeModels:
+    type: string
+    title: Claude models to show
+    description: Comma separated Claude API model IDs. Used only when a Claude API key is given.
+    default: claude-sonnet-5-5,claude-haiku-5-5,claude-opus-5-5
+resources:
+  ollamaNetwork:
+    type: Cloud.vSphere.Network
+    properties:
+      networkType: existing
+      constraints:
+        - tag: ${variable.networkTag}
+  ollamaHost:
+    type: Cloud.vSphere.Machine
+    properties:
+      name: ${input.hostName}
+      imageRef: ${variable.imageOva}
+      cpuCount: ${input.cpuCount}
+      # One virtual socket with all cores, keeps the VM on one NUMA node where it fits
+      coreCount: ${input.cpuCount}
+      totalMemoryMB: ${input.memoryGb * 1024}
+      storage:
+        bootDiskCapacityInGB: ${input.diskSizeGb}
+      tags:
+        - key: role
+          value: ollama
+      # No vSphere guest customization: cloud-init (OVF user-data) applies the vRA-allocated IP itself
+      customizeGuestOs: false
+      networks:
+        - network: ${resource.ollamaNetwork.id}
+          assignment: static
+      cloudConfig: |
+        #cloud-config
+        hostname: ${self.resourceName}
+        fqdn: ${self.resourceName}.${variable.dnsDomain}
+        manage_etc_hosts: true
+        users:
+          - name: ${input.userName}
+            groups: [users, sudo]
+            shell: /bin/bash
+            lock_passwd: false
+        chpasswd:
+          expire: false
+          users:
+            - name: ${input.userName}
+              password: ${input.userPassword}
+              type: text
+        ssh_pwauth: true
+        write_files:
+          - path: /etc/cloud/cloud.cfg.d/99-disable-network-config.cfg
+            content: |
+              network: {config: disabled}
+          - path: /root/ollama-install.env
+            permissions: '0600'
+            content: |
+              MODEL=${input.model}
+              HF_MODEL=${input.hfModel}
+              WEBUI=${input.enableWebUi}
+              WEBUI_EMAIL=${input.webUiAdminEmail}
+              WEBUI_NAME=${input.userName}
+              OLLAMA_PORT=${variable.ollamaPort}
+              CLAUDE_URL=${variable.claudeApiBaseUrl}
+              CLAUDE_MODELS=${input.claudeModels}
+          - path: /root/ollama-webui.pw
+            permissions: '0600'
+            content: |
+              ${input.userPassword}
+          - path: /root/claude-api.key
+            permissions: '0600'
+            content: |
+              ${input.claudeApiKey}
+          - path: /usr/local/sbin/ollama-status.sh
+            permissions: '0755'
+            content: |
+              #!/bin/bash
+              # Usage: ollama-status.sh "<text>" - logs a step and publishes it to guestinfo.ollama.status
+              echo "$(date '+%F %T') $1" >> /var/log/ollama-install.log
+              vmware-rpctool "info-set guestinfo.ollama.status $1" >/dev/null 2>&1 || true
+          - path: /usr/local/sbin/static-ip-setup.sh
+            permissions: '0750'
+            content: |
+              #!/bin/bash
+              IP="${self.networks[0].address}"
+              MASK="${self.networks[0].netmask}"
+              GW="${self.networks[0].gateway}"
+              DNS="${join(self.networks[0].dns, ',')}"
+              DOMAIN="${self.networks[0].domain}"
+              PREFIX=0
+              for OCTET in $(echo "$MASK" | tr '.' ' '); do
+                case "$OCTET" in
+                  255) PREFIX=$((PREFIX+8));; 254) PREFIX=$((PREFIX+7));; 252) PREFIX=$((PREFIX+6));;
+                  248) PREFIX=$((PREFIX+5));; 240) PREFIX=$((PREFIX+4));; 224) PREFIX=$((PREFIX+3));;
+                  192) PREFIX=$((PREFIX+2));; 128) PREFIX=$((PREFIX+1));;
+                esac
+              done
+              NIC=$(ls /sys/class/net | grep -v '^lo$' | head -n 1)
+              rm -f /etc/netplan/*.yaml
+              cat > /etc/netplan/60-static.yaml <<EOF
+              network:
+                version: 2
+                ethernets:
+                  $NIC:
+                    dhcp4: false
+                    addresses: [$IP/$PREFIX]
+                    routes:
+                      - to: default
+                        via: $GW
+                    nameservers:
+                      addresses: [$DNS]
+                      search: [$DOMAIN]
+              EOF
+              chmod 600 /etc/netplan/60-static.yaml
+              netplan apply
+              sleep 10
+              /usr/local/sbin/ollama-status.sh "1/5 network ready $NIC $IP/$PREFIX"
+          - path: /usr/local/sbin/ollama-webui-config.py
+            permissions: '0700'
+            content: |
+              #!/usr/bin/env python3
+              # Creates the Open WebUI admin (first user) and, when a Claude API key is present,
+              # adds the Claude API as an OpenAI-compatible connection with a fixed model list.
+              # Prints one status line.
+              import json, os, urllib.request
+              BASE = "http://127.0.0.1"
+              def call(method, path, body=None, token=None):
+                  data = json.dumps(body).encode() if body is not None else None
+                  req = urllib.request.Request(BASE + path, data=data, method=method)
+                  req.add_header("Content-Type", "application/json")
+                  if token:
+                      req.add_header("Authorization", "Bearer " + token)
+                  try:
+                      with urllib.request.urlopen(req, timeout=60) as r:
+                          return r.status, json.loads(r.read() or b"{}")
+                  except urllib.error.HTTPError as e:
+                      return e.code, {}
+              pw = open("/root/ollama-webui.pw").read().strip()
+              email = os.environ["WEBUI_EMAIL"]
+              code, res = call("POST", "/api/v1/auths/signup", {"name": os.environ["WEBUI_NAME"], "email": email, "password": pw})
+              if code != 200:
+                  code, res = call("POST", "/api/v1/auths/signin", {"email": email, "password": pw})
+              token = res.get("token")
+              msg = "admin signup HTTP %s" % code
+              key = ""
+              if os.path.exists("/root/claude-api.key"):
+                  key = open("/root/claude-api.key").read().strip()
+              if key and token:
+                  models = [m.strip() for m in os.environ.get("CLAUDE_MODELS", "").split(",") if m.strip()]
+                  cfg = {
+                      "ENABLE_OPENAI_API": True,
+                      "OPENAI_API_BASE_URLS": [os.environ["CLAUDE_URL"]],
+                      "OPENAI_API_KEYS": [key],
+                      "OPENAI_API_CONFIGS": {"0": {"enable": True, "model_ids": models, "prefix_id": "", "tags": [{"name": "cloud"}]}},
+                  }
+                  c2, _ = call("POST", "/openai/config/update", cfg, token)
+                  msg += ", Claude connection HTTP %s (%d models)" % (c2, len(models))
+              elif key:
+                  msg += ", Claude connection skipped (no admin token)"
+              print(msg)
+          - path: /usr/local/sbin/ollama-setup.sh
+            permissions: '0750'
+            content: |
+              #!/bin/bash
+              # Installs CPU-only Ollama, exposes the API to the network, pulls the models and optionally runs Open WebUI.
+              ENVF=/root/ollama-install.env
+              ST=/usr/local/sbin/ollama-status.sh
+              getv() { grep "^$1=" "$ENVF" | head -n1 | cut -d= -f2-; }
+              MODEL=$(getv MODEL); HF_MODEL=$(getv HF_MODEL); WEBUI=$(getv WEBUI); PORT=$(getv OLLAMA_PORT)
+              export WEBUI_EMAIL=$(getv WEBUI_EMAIL) WEBUI_NAME=$(getv WEBUI_NAME)
+              export CLAUDE_URL=$(getv CLAUDE_URL) CLAUDE_MODELS=$(getv CLAUDE_MODELS)
+              export DEBIAN_FRONTEND=noninteractive
+              # cloud-init runcmd has no HOME; the ollama CLI refuses to run without it
+              export HOME=/root
+              exec >> /var/log/ollama-install.log 2>&1
+              # Usage: pull_model <name> - pulls through the API and confirms the model is listed
+              pull_model() {
+                for TRY in 1 2 3; do
+                  curl -s --max-time 3600 -H 'Content-Type: application/json' -d "{\"model\":\"$1\",\"stream\":false}" "http://127.0.0.1:$PORT/api/pull"
+                  echo
+                  curl -s "http://127.0.0.1:$PORT/api/tags" | grep -qF "\"name\":\"$1" && return 0
+                  sleep 15
+                done
+                return 1
+              }
+              $ST "2/5 installing Ollama (CPU only)"
+              apt-get update -y
+              apt-get install -y curl zstd python3
+              curl -fsSL https://ollama.com/install.sh | sh || { $ST "2/5 FAILED Ollama install script"; exit 1; }
+              mkdir -p /etc/systemd/system/ollama.service.d
+              printf '%s\n' '[Service]' "Environment=OLLAMA_HOST=0.0.0.0:$PORT" 'Environment=OLLAMA_KEEP_ALIVE=30m' 'Environment=OLLAMA_NUM_PARALLEL=1' 'Environment=OLLAMA_MAX_LOADED_MODELS=1' > /etc/systemd/system/ollama.service.d/10-lab.conf
+              systemctl daemon-reload
+              systemctl enable ollama
+              systemctl restart ollama
+              for i in $(seq 1 30); do curl -s "http://127.0.0.1:$PORT/api/version" >/dev/null && break; sleep 2; done
+              OVER=$(curl -s "http://127.0.0.1:$PORT/api/version" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("version",""))' 2>/dev/null)
+              MODELS_OK=""
+              if [ "$MODEL" != "none" ] && [ -n "$MODEL" ]; then
+                $ST "3/5 Ollama $OVER up, pulling model $MODEL"
+                if pull_model "$MODEL"; then MODELS_OK="$MODEL"; else $ST "3/5 WARNING pull of $MODEL failed, pull it later with: ollama pull $MODEL"; sleep 5; fi
+              else
+                $ST "3/5 Ollama $OVER up, no catalog model preloaded"
+              fi
+              if [ -n "$HF_MODEL" ]; then
+                $ST "4/5 pulling Hugging Face model $HF_MODEL"
+                if pull_model "$HF_MODEL"; then MODELS_OK="$MODELS_OK $HF_MODEL"; else $ST "4/5 WARNING pull of $HF_MODEL failed, check the repo and quant tag"; sleep 5; fi
+              else
+                $ST "4/5 no Hugging Face model requested"
+              fi
+              MODELS_OK=$(echo $MODELS_OK)
+              if [ "$WEBUI" = "true" ]; then
+                $ST "5/5 installing Docker and Open WebUI"
+                apt-get install -y docker.io
+                systemctl enable --now docker
+                # Background jobs (titles, tags, follow-ups, queries) would queue behind chats on a CPU-only Ollama, so they start off.
+                # The OpenAI-style connection starts off; the Claude connection is added through the API when a key is given.
+                docker run -d --name open-webui --restart always -p 80:8080 \
+                  --add-host=host.docker.internal:host-gateway \
+                  -e OLLAMA_BASE_URL="http://host.docker.internal:$PORT" \
+                  -e WEBUI_NAME="Lab Ollama" \
+                  -e ENABLE_OPENAI_API=False \
+                  -e ENABLE_TITLE_GENERATION=False \
+                  -e ENABLE_TAGS_GENERATION=False \
+                  -e ENABLE_FOLLOW_UP_GENERATION=False \
+                  -e ENABLE_AUTOCOMPLETE_GENERATION=False \
+                  -e ENABLE_SEARCH_QUERY_GENERATION=False \
+                  -e ENABLE_RETRIEVAL_QUERY_GENERATION=False \
+                  -v open-webui:/app/backend/data \
+                  ghcr.io/open-webui/open-webui:main || { $ST "5/5 FAILED docker run of Open WebUI"; exit 1; }
+                # Wait for the UI (first start can take a few minutes), then create the admin and the Claude connection
+                for i in $(seq 1 90); do curl -s -o /dev/null -w '%''{http_code}' http://127.0.0.1/health | grep -q 200 && break; sleep 10; done
+                CFG=$(python3 /usr/local/sbin/ollama-webui-config.py 2>&1 | tail -n 1)
+                rm -f /root/ollama-webui.pw /root/claude-api.key
+                $ST "5/5 done Ollama $OVER models [$MODELS_OK] api :$PORT, Open WebUI on :80 ($CFG)"
+              else
+                rm -f /root/ollama-webui.pw /root/claude-api.key
+                $ST "5/5 done Ollama $OVER models [$MODELS_OK] api :$PORT, no Open WebUI"
+              fi
+        runcmd:
+          - /usr/local/sbin/static-ip-setup.sh > /var/log/static-ip-setup.log 2>&1
+          - [ sh, -c, "systemctl restart ssh 2>/dev/null || true" ]
+          - /usr/local/sbin/ollama-setup.sh
+outputs:
+  __deploymentOverview:
+    value: |
+      ### Ollama AI (CPU only)
+
+      <table>
+        <tr><td><b>Host name</b></td><td>${resource.ollamaHost.resourceName}.${variable.dnsDomain}</td></tr>
+        <tr><td><b>IP address</b></td><td>${resource.ollamaHost.address}</td></tr>
+        <tr><td><b>Size at request</b></td><td>${input.cpuCount} vCPU (1 socket) / ${input.memoryGb} GB / ${input.diskSizeGb} GB disk, no GPU</td></tr>
+        <tr><td><b>Local models</b></td><td><code>${input.model}</code>${input.hfModel == '' ? '' : ' and <code>' + input.hfModel + '</code>'}</td></tr>
+        <tr><td><b>Ollama API</b></td><td><code>http://${resource.ollamaHost.address}:${to_string(variable.ollamaPort)}</code> (no auth, lab only)</td></tr>
+        <tr><td><b>Open WebUI</b></td><td>${input.enableWebUi ? '<a href="http://' + resource.ollamaHost.address + '/" target="_blank">http://' + resource.ollamaHost.address + '/</a> (login ' + input.webUiAdminEmail + ')' : 'not installed'}</td></tr>
+        <tr><td><b>SSH</b></td><td><code>ssh ${input.userName}@${resource.ollamaHost.address}</code></td></tr>
+      </table>
+
+      Ollama, the models and Open WebUI are installed by cloud-init after the deployment completes (10 to 20 minutes, mostly downloads).
+      Progress: VM advanced setting <code>guestinfo.ollama.status</code> or <code>/var/log/ollama-install.log</code>.
+      Claude models show in the Open WebUI model menu only if a Claude API key was given at request time (cloud, billed per use).
+      More models later: <code>ollama pull &lt;name&gt;</code> or <code>ollama pull hf.co/&lt;user&gt;/&lt;repo&gt;:&lt;quant&gt;</code> on the VM.
+  ipAddress:
+    description: IP address of the Ollama host
+    value: ${resource.ollamaHost.address}
+  hostName:
+    description: Host name of the Ollama host
+    value: ${resource.ollamaHost.resourceName}
+  ollamaEndpoint:
+    description: Ollama API endpoint
+    value: "${'http://' + resource.ollamaHost.address + ':' + to_string(variable.ollamaPort)}"
+  webUiUrl:
+    description: Open WebUI URL
+    value: "${input.enableWebUi ? 'http://' + resource.ollamaHost.address + '/' : 'not installed'}"
