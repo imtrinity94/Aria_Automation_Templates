@@ -77,6 +77,7 @@ resources:
 - [Cloud Config](./Cloud%20Config) - Cloud-init configuration templates
 - [Cloud VM](./Cloud%20VM) - Basic cloud VM deployment
 - [Custom Username and Password](./Custom%20Username%20and%20Password) - VM deployment with custom credentials
+- [LAB Credential - Custom Resource (Dynamic Types)](./LAB%20Credential%20-%20Custom%20Resource%20(Dynamic%20Types)) - Custom resource backed by an Orchestrator Dynamic Type, with Rotate, Update and Reveal day-2 actions
 
 ### Container & DevOps
 - [Docker Host Build - Ubuntu](./Docker%20Host%20Build%20-%20Ubuntu) - Ubuntu Docker host deployment

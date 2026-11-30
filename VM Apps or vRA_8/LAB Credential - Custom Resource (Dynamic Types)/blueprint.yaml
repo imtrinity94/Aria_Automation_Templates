@@ -1,0 +1,44 @@
+formatVersion: 1
+inputs:
+  credentialName:
+    type: string
+    title: Credential name
+    description: Unique display name of the credential
+    minLength: 3
+    maxLength: 60
+  username:
+    type: string
+    title: Username
+    minLength: 1
+  system:
+    type: string
+    title: System
+    description: System or service the account belongs to
+    default: ''
+  description:
+    type: string
+    title: Description
+    default: ''
+  password:
+    type: string
+    title: Password
+    description: Leave empty to have vRO generate one
+    encrypted: true
+    default: ''
+  passwordLengthChars:
+    type: integer
+    title: Generated password length
+    default: 20
+    minimum: 12
+    maximum: 64
+resources:
+  Credential:
+    type: Custom.LAB.Credential
+    properties:
+      name: ${input.credentialName}
+      username: ${input.username}
+      system: ${input.system}
+      description: ${input.description}
+      owner: ${env.requestedBy}
+      password: ${input.password}
+      passwordLengthChars: ${input.passwordLengthChars}

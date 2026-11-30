@@ -1,0 +1,72 @@
+{
+  "displayName": "LAB - Credential",
+  "description": "Lab service account / credential kept in vRO (Dynamic Types Sandbox.Credential, store LAB_CredentialStore). Password stays a SecureString in vRO.",
+  "resourceType": "Custom.LAB.Credential",
+  "externalType": "DynamicTypes:Sandbox.Credential",
+  "schemaType": "VRO_INVENTORY",
+  "status": "released",
+  "projectId": "<your-project-id>",
+  "mainActions": {
+    "create": {
+      "id": "83aa2350-4db5-4a7f-ae4a-95b7a16c06a7",
+      "name": "LAB - Credential - Create Credential",
+      "type": "vro.workflow",
+      "endpointLink": "/resources/endpoints/<your-orchestrator-integration-id>",
+      "projectId": "<your-project-id>",
+      "inputParameters": [
+        { "name": "name", "type": "string" },
+        { "name": "username", "type": "string" },
+        { "name": "system", "type": "string" },
+        { "name": "owner", "type": "string" },
+        { "name": "description", "type": "string" },
+        { "name": "password", "type": "SecureString" },
+        { "name": "passwordLengthChars", "type": "number" }
+      ],
+      "outputParameters": [
+        { "name": "credential", "type": "DynamicTypes:Sandbox.Credential" }
+      ]
+    },
+    "delete": {
+      "id": "9e855e98-74d5-4d0d-bf61-97b343f4a3c2",
+      "name": "LAB - Credential - Delete Credential",
+      "type": "vro.workflow",
+      "endpointLink": "/resources/endpoints/<your-orchestrator-integration-id>",
+      "projectId": "<your-project-id>",
+      "inputParameters": [
+        { "name": "credential", "type": "DynamicTypes:Sandbox.Credential" }
+      ],
+      "outputParameters": []
+    }
+  },
+  "properties": {
+    "type": "object",
+    "required": ["name", "username"],
+    "properties": {
+      "name": { "type": "string", "title": "Name", "description": "Credential display name (unique)" },
+      "username": { "type": "string", "title": "Username", "description": "Account user name" },
+      "system": { "type": "string", "title": "System", "description": "System or service the account belongs to" },
+      "owner": { "type": "string", "title": "Owner", "description": "Owner; empty = requesting user" },
+      "description": { "type": "string", "title": "Description" },
+      "password": { "type": "string", "title": "Password", "description": "Password; empty = generated", "encrypted": true, "writeOnly": true },
+      "passwordLengthChars": { "type": "number", "title": "Generated password length", "default": 20 },
+      "credential": {
+        "type": "object",
+        "computed": true,
+        "properties": {
+          "id": { "type": "string", "title": "id" },
+          "name": { "type": "string", "title": "name" },
+          "type": { "type": "string", "title": "type" },
+          "namespace": { "type": "string", "title": "namespace" },
+          "username": { "type": "string", "title": "username" },
+          "system": { "type": "string", "title": "system" },
+          "owner": { "type": "string", "title": "owner" },
+          "description": { "type": "string", "title": "description" },
+          "createdAt": { "type": "string", "title": "createdAt" },
+          "updatedAt": { "type": "string", "title": "updatedAt" },
+          "passwordRotatedAt": { "type": "string", "title": "passwordRotatedAt" },
+          "revealedPassword": { "type": "string", "title": "revealedPassword" }
+        }
+      }
+    }
+  }
+}

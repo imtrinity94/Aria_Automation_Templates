@@ -1,0 +1,48 @@
+{
+  "name": "LABUpdateDetails",
+  "displayName": "LAB - Update Details",
+  "description": "Change system, owner or description of the credential. Empty fields keep the current value.",
+  "resourceType": "Custom.LAB.Credential",
+  "providerName": "vro-workflow",
+  "projectId": "<your-project-id>",
+  "status": "released",
+  "runnableItem": {
+    "id": "daeb90f9-98a1-4bce-b34f-7b66e4a91b49",
+    "name": "LAB - Credential - Update Details",
+    "type": "vro.workflow",
+    "projectId": "<your-project-id>",
+    "endpointLink": "/resources/endpoints/<your-orchestrator-integration-id>",
+    "inputParameters": [
+      {
+        "name": "credential",
+        "type": "DynamicTypes:Sandbox.Credential"
+      },
+      {
+        "name": "system",
+        "type": "string"
+      },
+      {
+        "name": "owner",
+        "type": "string"
+      },
+      {
+        "name": "description",
+        "type": "string"
+      }
+    ],
+    "outputParameters": [
+      {
+        "name": "credentialOut",
+        "type": "DynamicTypes:Sandbox.Credential"
+      }
+    ]
+  },
+  "formDefinition": {
+    "name": "LABUpdateDetails",
+    "status": "on",
+    "type": "requestForm",
+    "sourceType": "resource.action",
+    "formFormat": "JSON",
+    "form": "{\"layout\": {\"pages\": [{\"id\": \"page_1\", \"title\": \"General\", \"sections\": [{\"id\": \"section_1\", \"fields\": [{\"id\": \"system\", \"display\": \"textField\"}]}, {\"id\": \"section_2\", \"fields\": [{\"id\": \"owner\", \"display\": \"textField\"}]}, {\"id\": \"section_3\", \"fields\": [{\"id\": \"description\", \"display\": \"textArea\"}]}]}]}, \"schema\": {\"system\": {\"label\": \"System (empty = keep)\", \"type\": {\"dataType\": \"string\", \"isMultiple\": false}, \"constraints\": {}}, \"owner\": {\"label\": \"Owner (empty = keep)\", \"type\": {\"dataType\": \"string\", \"isMultiple\": false}, \"constraints\": {}}, \"description\": {\"label\": \"Description (empty = keep)\", \"type\": {\"dataType\": \"string\", \"isMultiple\": false}, \"constraints\": {}}}}"
+  }
+}
