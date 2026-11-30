@@ -118,6 +118,7 @@ resources:
 - [Networking & Security/NSX Outbound Network](./Networking%20%26%20Security/NSX%20Outbound%20Network) - NSX outbound networking
 - [Networking & Security/NSX Routed Network](./Networking%20%26%20Security/NSX%20Routed%20Network) - NSX routed networking
 - [Networking & Security/On-Demand NSX Networks](./Networking%20%26%20Security/On-Demand%20NSX%20Networks) - Dynamic NSX network provisioning
+- [phpIPAM IPAM Provider](./phpIPAM%20IPAM%20Provider) - phpIPAM external IPAM provider package (by Michael Poore, Apache 2.0) with setup notes for VCF Automation 9.1.1
 
 ### Configuration Management
 - [VM with Saltstack](./VM%20with%20Saltstack.yml) - Template for deploying a Windows Server VM with SaltStack configuration management integration. Includes automatic SaltStack agent installation and state file application.
