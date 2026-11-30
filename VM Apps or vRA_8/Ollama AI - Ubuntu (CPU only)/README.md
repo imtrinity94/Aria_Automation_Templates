@@ -36,6 +36,7 @@ A self-service AI VM for VCF Automation: one catalog item gives you an Ubuntu 24
 The YAML is kept exactly as tested in my lab. For your environment:
 
 - `variables.networkTag`: the capability tag of your network (needs an IP range in VCF Automation for `assignment: static`).
+- **Network settings in VCF Automation.** The request form asks for no network values: the IP comes from the IP range (or IPAM integration) on the tagged network, and cloud-init reads the netmask, gateway, DNS servers and search domain from that network (`self.networks[0]`). Make sure the network in your network profile has the CIDR, default gateway, DNS servers, domain and an IP range filled in (Infrastructure > Networks). If any are missing, the VM gets no working network and the install fails at the first download.
 - `variables.dnsDomain`: your DNS domain.
 - The VM needs internet access to the Ubuntu mirror, ollama.com, ghcr.io and Hugging Face.
 
