@@ -36,7 +36,9 @@ A self-service AI VM for VCF Automation: one catalog item gives you an Ubuntu 24
 The YAML is kept exactly as tested in my lab. For your environment:
 
 - `variables.networkTag`: the capability tag of your network (needs an IP range in VCF Automation for `assignment: static`).
-- **Network settings in VCF Automation.** The request form asks for no network values: the IP comes from the IP range (or IPAM integration) on the tagged network, and cloud-init reads the netmask, gateway, DNS servers and search domain from that network (`self.networks[0]`). Open your network profile (Infrastructure > Network Profiles > your profile > Networks), edit the network and make sure the domain, IPv4 CIDR, IPv4 default gateway, DNS servers and DNS search domains are filled in, and that the network has an IP range or an IPAM integration. If any are missing, the VM gets no working network and the install fails at the first download.
+- **Network settings in VCF Automation.** The request form asks for no network values: the IP comes from the IP range (or IPAM integration) on the tagged network, and cloud-init reads the netmask, gateway, DNS servers and search domain from that network (`self.networks[0]`). Open your network profile (Infrastructure > Network Profiles > your profile > Networks), edit the network and make sure the domain, IPv4 CIDR, IPv4 default gateway, DNS servers and DNS search domains are filled in, and that the network has an IP range or an IPAM integration. If any are missing, the VM gets no working network and the install fails at the first download. Configuring these values, and making sure VMs on that network can reach the internet directly (routing, firewall, NAT), is your responsibility: the template only uses what the network gives it and has no proxy settings.
+
+  ![Network settings in the network profile](./images/05-network-profile-network-settings.png)
 - `variables.dnsDomain`: your DNS domain.
 - The VM needs internet access to the Ubuntu mirror, ollama.com, ghcr.io and Hugging Face.
 
