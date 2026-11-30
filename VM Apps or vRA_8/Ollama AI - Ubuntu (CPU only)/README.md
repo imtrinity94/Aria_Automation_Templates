@@ -2,7 +2,7 @@
 
 A self-service AI VM for VCF Automation: one catalog item gives you an Ubuntu 24.04 VM running [Ollama](https://ollama.com) on CPU only (no GPU, no Private AI Services), a small preloaded model and, optionally, [Open WebUI](https://openwebui.com) as a browser chat.
 
-**Tested on:** VCF Automation 9.1.1 (VM Apps organisation), vSphere 9, Ubuntu 24.04 cloud image, Ollama 0.40.16. Template version 1.1.1 (see [CHANGELOG.md](./CHANGELOG.md)).
+**Tested on:** VCF Automation 9.1.1 (VM Apps organisation), vSphere 9, Ubuntu 24.04 cloud image, Ollama 0.40.16 and 0.40.19 (the install script takes the current release). Retested on 30 Nov 2026 with IPs from a phpIPAM integration. Template version 1.1.1 (see [CHANGELOG.md](./CHANGELOG.md)).
 
 ## What it builds
 
@@ -36,7 +36,7 @@ A self-service AI VM for VCF Automation: one catalog item gives you an Ubuntu 24
 The YAML is kept exactly as tested in my lab. For your environment:
 
 - `variables.networkTag`: the capability tag of your network (needs an IP range in VCF Automation for `assignment: static`).
-- **Network settings in VCF Automation.** The request form asks for no network values: the IP comes from the IP range (or IPAM integration) on the tagged network, and cloud-init reads the netmask, gateway, DNS servers and search domain from that network (`self.networks[0]`). Make sure the network in your network profile has the CIDR, default gateway, DNS servers, domain and an IP range filled in (Infrastructure > Networks). If any are missing, the VM gets no working network and the install fails at the first download.
+- **Network settings in VCF Automation.** The request form asks for no network values: the IP comes from the IP range (or IPAM integration) on the tagged network, and cloud-init reads the netmask, gateway, DNS servers and search domain from that network (`self.networks[0]`). Open your network profile (Infrastructure > Network Profiles > your profile > Networks), edit the network and make sure the domain, IPv4 CIDR, IPv4 default gateway, DNS servers and DNS search domains are filled in, and that the network has an IP range or an IPAM integration. If any are missing, the VM gets no working network and the install fails at the first download.
 - `variables.dnsDomain`: your DNS domain.
 - The VM needs internet access to the Ubuntu mirror, ollama.com, ghcr.io and Hugging Face.
 
