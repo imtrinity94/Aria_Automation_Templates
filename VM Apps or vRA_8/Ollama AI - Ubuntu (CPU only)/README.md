@@ -64,6 +64,26 @@ Measured on Xeon Silver 4216 hosts (2 sockets × 16 cores, 2.1 GHz), through Ope
 - SSH: `ssh <userName>@<ip>`.
 - More models later on the VM: `ollama pull <name>` or `ollama pull hf.co/<user>/<repo>:<quant>`.
 
+## Screenshots
+
+Names, hostnames and IP addresses are swapped for example values.
+
+**Catalog request form** (template 1.1.1, default inputs): the model to preload (1) and an optional Hugging Face model (2).
+
+![Catalog request form](./images/01-catalog-request-form.png)
+
+**Deployment overview** with the Ollama API endpoint (1) and the Open WebUI link (2).
+
+![Deployment overview](./images/02-deployment-overview.png)
+
+**Open WebUI chat with `llama3.2:1b`**: answered in about 7 seconds, but the one-liner sorts by the wrong column. Fast, not always right.
+
+![Open WebUI chat](./images/03-open-webui-chat.png)
+
+**Open WebUI model menu** with three Claude models next to the local `llama3.2:1b` and a SmolLM2 model pulled from Hugging Face.
+
+![Open WebUI model menu](./images/04-open-webui-model-menu.png)
+
 ## Claude models
 
 When `claudeApiKey` is given, Open WebUI gets a connection to `https://api.anthropic.com/v1` with the `claudeModels` list. Chats with those models leave your environment and are billed per use. A key that isn't scoped to a workspace also needs an `anthropic-workspace-id` header on every request (Admin Panel > Settings > Connections in Open WebUI).
